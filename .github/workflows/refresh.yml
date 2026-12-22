@@ -1,0 +1,109 @@
+name: Refresh data
+
+on:
+  schedule:
+    - cron: "23 5 * * *"   # 05:23 UTC daily
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-data
+  cancel-in-progress: false
+
+env:
+  # Per-account working data. It stays on the runner, outside the checkout, and enters the cache only encrypted.
+  EPAY_STATE: ${{ github.workspace }}/../epay-state/state.sqlite
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150      # a normal run takes a few minutes; a full rebuild from the chain takes much longer
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Unit tests
+        run: python -m unittest tests.test_pipeline
+
+      - name: Restore the encrypted working data
+        uses: actions/cache/restore@v6
+        with:
+          path: state.enc
+          key: state-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: state-v1-
+
+      - name: Decrypt
+        env:
+          STATE_KEY: ${{ secrets.STATE_KEY }}
+        run: |
+          mkdir -p "$(dirname "$EPAY_STATE")"
+          if [ -z "$STATE_KEY" ]; then echo "::error::The STATE_KEY secret is missing."; exit 1; fi
+          if [ -f state.enc ] && openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:STATE_KEY -in state.enc 2>/dev/null | gunzip > "$EPAY_STATE" 2>/dev/null; then
+            echo "working data restored"
+          else
+            rm -f "$EPAY_STATE"; echo "no usable working data, rebuilding from the chain"
+          fi
+          rm -f state.enc
+
+      - name: Build and validate
+        id: build
+        run: |
+          set +e
+          python scripts/build_data.py
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      # Saved even after a failed run, so a stopped rebuild continues where it was.
+      - name: Encrypt the working data
+        id: enc
+        if: always() && steps.build.outputs.code != ''
+        env:
+          STATE_KEY: ${{ secrets.STATE_KEY }}
+        run: |
+          if [ -f "$EPAY_STATE" ]; then
+            gzip -6 -c "$EPAY_STATE" | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:STATE_KEY -out state.enc
+            echo "ok=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save the encrypted working data
+        if: always() && steps.enc.outputs.ok == '1'
+        uses: actions/cache/save@v6
+        with:
+          path: state.enc
+          key: state-v1-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Check the page and the privacy rules against the new data
+        id: page
+        if: steps.build.outputs.code == '0'
+        run: |
+          set +e
+          python -m unittest tests.test_frontend_contract && python scripts/check_render.py
+          code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          if [ $code -ne 0 ]; then git checkout -- data && git clean -fdq data; fi
+          exit 0
+
+      - name: Commit data if it changed
+        if: steps.build.outputs.code != ''
+        run: |
+          rm -f state.enc
+          git config user.name "ethena-pay-dashboard-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then
+            echo "no changes"
+          else
+            git commit -q -m "data: refresh $(date -u +%Y-%m-%d)"
+            git push
+          fi
+
+      - name: Fail the run if anything above failed
+        if: steps.build.outputs.code != '0' || steps.page.outputs.code != '0'
+        run: |
+          echo "::error::Build ${{ steps.build.outputs.code }}, page check ${{ steps.page.outputs.code }}. The last good data stays live."
+          exit 1

@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.env
+data.staging/
+# per-account working data must never be committed
+*.sqlite
+*.sqlite-*
+*.db
+*.enc
+*.csv

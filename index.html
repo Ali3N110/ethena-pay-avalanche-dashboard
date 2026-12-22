@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ethena Pay on Avalanche: Balances, Card Spending and Retention</title>
+<meta name="description" content="Are people using Ethena Pay as money, or parking USDe in it? Daily balances, card spending and retention, rebuilt from Avalanche C-Chain data. Independent dashboard.">
+<meta name="theme-color" content="#0e0d10">
+<link rel="canonical" href="https://ali3n110.github.io/ethena-pay-avalanche-dashboard/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Ethena Pay on Avalanche: Balances, Card Spending and Retention">
+<meta property="og:description" content="Do accounts spend, or does the money sit still? Rebuilt daily from C-Chain data. Independent.">
+<meta property="og:url" content="https://ali3n110.github.io/ethena-pay-avalanche-dashboard/">
+<meta property="og:image" content="https://ali3n110.github.io/ethena-pay-avalanche-dashboard/assets/og.png?v=1">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@0x_Ali3N">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="data/summary.json" as="fetch" crossorigin>
+<link rel="stylesheet" href="assets/uPlot.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="#answer"><img src="assets/favicon.svg" width="24" height="24" alt=""><span>Ethena Pay on Avalanche</span></a>
+    <div class="status">
+      <a id="health" class="pill" href="#method">Loading data</a>
+      <span class="updated">Through <time id="through">...</time> UTC</span>
+      <button id="theme" class="icon-btn" type="button" aria-label="Switch theme"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button>
+    </div>
+  </div>
+  <nav class="wrap nav" aria-label="Sections"><a href="#answer">Answer</a><a href="#money">Balances and spending</a><a href="#who">Who holds the money</a><a href="#return">Who comes back</a><a href="#use">Frequency and concentration</a><a href="#method">Method</a></nav>
+</header>
+<div id="stale" class="stale" role="alert" hidden></div>
+
+<main id="main" class="wrap">
+  <section id="answer" aria-labelledby="h-answer">
+    <div class="hero">
+      <div class="hero-text">
+        <p class="ask">Is Ethena Pay used as money, or as a place to park USDe?</p>
+        <h1 id="h-answer">Loading the latest answer</h1>
+        <ul id="findings" class="findings"></ul>
+      </div>
+      <figure class="split card" aria-labelledby="split-cap">
+        <figcaption id="split-cap">Accounts and money, by what they did in the last 30 days</figcaption>
+        <div id="split"></div>
+        <p class="note">Accounts with $1 or more. "Spends" means card payments, net of refunds, of at least 5% of the account's balance in 30 days. An account is not a person.</p>
+      </figure>
+    </div>
+    <div id="kpis" class="kpis"></div>
+    <p class="note indep">Independent dashboard built from public chain data. Not affiliated with Ethena, Rain or Visa.</p>
+  </section>
+
+  <div class="controls" role="group" aria-label="Chart controls">
+    <div class="seg" role="radiogroup" aria-label="Time range" id="range"><button type="button" role="radio" data-v="7">7D</button><button type="button" role="radio" data-v="30">30D</button><button type="button" role="radio" data-v="90">90D</button><button type="button" role="radio" data-v="0">All</button></div>
+    <div class="seg" role="radiogroup" aria-label="Grain" id="grain"><button type="button" role="radio" data-v="d">Daily</button><button type="button" role="radio" data-v="w">Weekly</button></div>
+    <label class="check"><input type="checkbox" id="markers" checked> Events</label>
+  </div>
+  <ol id="events" class="events" aria-label="Events marked on the charts"></ol>
+
+  <section id="money" class="sec" aria-labelledby="h-money">
+    <h2 id="h-money">Balances against card spending</h2>
+    <p class="sub">The first two charts share the same days, so a rise in one can be read against the other. The third divides 30-day spending by the average balance of the same 30 days.</p>
+    <div class="grid one" data-charts="balance,net"></div>
+    <div class="grid" data-charts="ratio,payers"></div>
+    <div id="months" class="card scroll" tabindex="0" role="region" aria-label="Monthly table"></div>
+  </section>
+
+  <section id="who" class="sec" aria-labelledby="h-who">
+    <h2 id="h-who">Who holds the money</h2>
+    <p class="sub">Every account with $1 or more is placed by how much of its own balance it spent in the last 30 days.</p>
+    <div class="grid" data-charts="acc_groups,money_groups"></div>
+    <div class="grid"><div id="behaviour" class="card scroll" tabindex="0" role="region" aria-label="Savers and spenders table"></div><div id="funnel" class="card"></div></div>
+  </section>
+
+  <section id="return" class="sec" aria-labelledby="h-return">
+    <h2 id="h-return">Who comes back</h2>
+    <p class="sub">Accounts are grouped by their first card payment. A daily balance bonus needs one card payment a month, so "paid at all" can flatter retention. "On 5 or more days" is the stricter view.</p>
+    <div class="grid"><div id="cohorts" class="card scroll" tabindex="0" role="region" aria-label="Retention table"></div><article id="c-curves" class="card"></article></div>
+  </section>
+
+  <section id="use" class="sec" aria-labelledby="h-use">
+    <h2 id="h-use">Frequency and concentration</h2>
+    <p class="sub">How often paying accounts pay, and how much of the balances and spending the largest accounts make up.</p>
+    <div id="frequency" class="card scroll" tabindex="0" role="region" aria-label="Payment frequency table"></div>
+    <div class="grid" data-charts="conc_bal,conc_spend"></div>
+  </section>
+
+  <section id="method" class="sec" aria-labelledby="h-method">
+    <h2 id="h-method">Method and limits</h2>
+    <div class="prose">
+      <p>A daily job reads every USDe and Earn vault share transfer on the Avalanche C-Chain, replays them for every Ethena Pay account, and compares the result with the token contracts. If a hard check fails, nothing new is published and this page says so.</p>
+      <h3>What the terms mean</h3>
+      <dl>
+        <dt>Account</dt><dd>A smart account created by one of the two Ethena Pay account contracts, pilot included. One person can have several.</dd>
+        <dt>Balance</dt><dd>USDe at $1 plus Earn vault shares at the vault's own share price. AVAX, USDC and USDT are left out. They were under 1% of balances when checked on December 22, 2026.</dd>
+        <dt>Card payment</dt><dd>A USDe transfer from an account to the card collateral contract. One purchase can create more than one. Settlement with the card issuer follows about two to three days later in one daily batch that is not linked to accounts, so the settlement date differs from the payment date.</dd>
+        <dt>Net spending</dt><dd>Card payments minus USDe sent back from the card contract. A cancelled authorisation and a shop refund look the same on chain.</dd>
+        <dt>Sits still</dt><dd>Balance in accounts whose net spending in 30 days was under 5% of their balance. The charts show the other cut-offs too.</dd>
+      </dl>
+      <h3>Limits</h3>
+      <ul>
+        <li>These balances are also part of USDe supply and, for the Earn part, of the Earn vault's own total. Do not add them together.</li>
+        <li>New money can look still simply because it arrived recently.</li>
+        <li>Promotions overlap with much of the growth. This page describes changes and does not say what caused them.</li>
+        <li>The chain does not show shops, countries or people, and nothing here is inferred about them.</li>
+        <li>Days, weeks and months are UTC. The current day is left out. A current month is marked "so far" and is not compared with full months.</li>
+        <li>Daily series start on July 11, 2026. Before that, some days had fewer than 10 paying accounts.</li>
+      </ul>
+      <h3>Privacy</h3>
+      <p>Only totals are published. No group is smaller than 10 accounts. There is no account list, no lookup and no attempt to link an account to a person.</p>
+      <p>Code, data and full definitions: <a href="https://github.com/Ali3N110/ethena-pay-avalanche-dashboard">github.com/Ali3N110/ethena-pay-avalanche-dashboard</a>. Built by <a href="https://x.com/0x_Ali3N">Ali3N</a>. Not financial advice.</p>
+    </div>
+    <div id="checks" class="card scroll" tabindex="0" role="region" aria-label="Validation checks"></div>
+  </section>
+</main>
+<footer class="wrap foot">Sources: Avalanche C-Chain logs through Routescan, C-Chain public RPC. Compared with DefiLlama and EthenaDash.</footer>
+<script src="assets/uPlot.iife.min.js" defer></script>
+<script src="assets/app.js" defer></script>
+</body>
+</html>
