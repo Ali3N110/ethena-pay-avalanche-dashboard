@@ -118,8 +118,18 @@ def direct_check(rep, st, rs, last_day, tip):
     rep.add("direct", "Card payments of the last 3 days, read a second way, match one by one", a == b and bool(a), f"{len(a)} and {len(b)} payments")
 
 
+def stable(o):
+    """The part of a file that counts as data: no run times, and no check wording that follows the latest block."""
+    if not isinstance(o, dict):
+        return o
+    o = {k: v for k, v in o.items() if k not in ("generated_at", "checked_at", "last_success", "check_block")}
+    if "checks" in o:
+        o["checks"] = [{k: v for k, v in c.items() if k != "detail"} for c in o["checks"]]
+    return o
+
+
 def publish(files):
-    """Write everything to a staging folder, scan it, then move it in. Nothing is touched when only timestamps differ."""
+    """Write everything to a staging folder, scan it, then move it in. Nothing is touched when no data changed."""
     stage = DATA + ".staging"
     shutil.rmtree(stage, ignore_errors=True)
     os.makedirs(stage)
@@ -131,8 +141,7 @@ def publish(files):
             old = json.load(open(os.path.join(DATA, name + ".json"), encoding="utf-8"))
         except (OSError, ValueError):
             old = None
-        strip = lambda o: {k: v for k, v in o.items() if k not in ("generated_at", "checked_at", "last_success", "check_block")} if isinstance(o, dict) else o
-        same = same and strip(old) == strip(json.loads(json.dumps(obj)))
+        same = same and stable(old) == stable(json.loads(json.dumps(obj)))
     bad = privacy.scan_dir(stage)
     if bad:
         shutil.rmtree(stage)

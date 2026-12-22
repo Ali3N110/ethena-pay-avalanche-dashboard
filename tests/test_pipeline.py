@@ -4,7 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
-from epay import chain, config as C, findings as F, metrics as M, net, privacy, store, validate as V  # noqa: E402
+from epay import build, chain, config as C, findings as F, metrics as M, net, privacy, store, validate as V  # noqa: E402
 
 E = 10 ** 18
 COLL, OUT = 900, 901
@@ -203,6 +203,20 @@ class Safety(unittest.TestCase):
         r.series("y", "y", a, b, ["d1", "d2"], 0.5, exceptions={"d2": "known"})
         r.series("z", "z", a, {"d1": 100}, ["d1", "d2"], 0.5)
         self.assertEqual([c["status"] for c in r.checks], ["fail", "pass", "fail"])
+
+
+class Unchanged(unittest.TestCase):
+    A = {"generated_at": "a", "check_block": 1, "checks": [{"id": "x", "status": "pass", "detail": "10 accounts"}], "summary": {"pass": 1}}
+
+    def test_a_second_run_on_the_same_day_is_not_a_change(self):
+        b = dict(self.A, generated_at="b", check_block=2, checks=[{"id": "x", "status": "pass", "detail": "11 accounts"}])
+        self.assertEqual(build.stable(self.A), build.stable(b))
+
+    def test_a_new_status_or_value_is_a_change(self):
+        b = dict(self.A, checks=[{"id": "x", "status": "note", "detail": "10 accounts"}])
+        self.assertNotEqual(build.stable(self.A), build.stable(b))
+        self.assertNotEqual(build.stable({"kpis": 1}), build.stable({"kpis": 2}))
+        self.assertNotEqual(build.stable({"status": "stale"}), build.stable({"status": "ok"}))
 
 
 if __name__ == "__main__":
