@@ -110,6 +110,17 @@ class Replay(unittest.TestCase):
         self.assertAlmostEqual(a["net"], 196)
         self.assertEqual(a["payments"], 20)
 
+    def test_a_late_refund_does_not_make_a_payer(self):
+        """Accounts 21 to 30 pay once on Sep 20. A refund on Oct 25, over 30 days later, must not count them as payers again."""
+        acc, x = world(days=60)
+        x = sorted(x + [tx("2026-10-25", 0, COLL, a, 0.5, 300) for a in (21, 22)], key=lambda z: (z[1], z[2]))
+        pay, _ref = M.split(x, acc, {COLL})
+        for last, want in (("2026-10-19", 30), ("2026-10-20", 20), ("2026-10-25", 20), ("2026-10-31", 20)):
+            res = M.daily(x, acc, {COLL}, {}, last)
+            self.assertEqual(res["rows"][-1]["payers30"], want, last)
+            self.assertEqual(M.payers_between(pay, last, 30), want, last)
+            self.assertEqual(len(res["snap"]["paid30"]), want, last)
+
     def test_earn_needs_a_price(self):
         acc, x = world()
         x = sorted(x + [tx("2026-09-03", 1, OUT, 1, 50, 5)], key=lambda z: (z[1], z[2]))

@@ -85,7 +85,10 @@ jobs:
           python -m unittest tests.test_frontend_contract && python scripts/check_render.py
           code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
-          if [ $code -ne 0 ]; then git checkout -- data && git clean -fdq data; fi
+          if [ $code -ne 0 ]; then
+            git checkout -- data && git clean -fdq data
+            python -c "import sys; sys.path.insert(0, 'scripts'); from epay import build; build.mark_failed('The new data did not pass the page check')"
+          fi
           exit 0
 
       - name: Commit data if it changed

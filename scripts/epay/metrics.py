@@ -102,7 +102,8 @@ def daily(xfers, accounts, coll, prices, last_day):
         win.append(today)
         for a, (net, k) in today.items():
             roll[a] += net
-            cnt[a] += k
+            if k:                                            # a refund alone does not make an account a payer
+                cnt[a] += k
         if len(win) > 30:
             for a, (net, k) in win.popleft().items():
                 roll[a] -= net
